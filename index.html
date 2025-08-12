@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Finding Hope - An Interactive Story</title>
+    <style>
+        /*
+        CUSTOMIZATION INSTRUCTIONS:
+        1. To change story text: Edit the 'pages' array in the JavaScript section
+        2. To add/change images: Edit the 'images' array with your AI-generated image URLs
+        3. To change page count: Add/remove entries in both 'pages' and 'images' arrays
+        4. To disable animations: Set 'enableAnimations = false' in JavaScript
+        5. To disable sound: Set 'enableSound = false' in JavaScript
+        */
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Georgia, 'Times New Roman', serif;
+            background: linear-gradient(135deg, #f5f3f0 0%, #e8e5e0 100%);
+            overflow: hidden;
+            height: 100vh;
+            user-select: none;
+            transition: background-color 0.3s ease;
+        }
+
+        /* Night Mode */
+        body.night-mode {
+            background: linear-gradient(135deg, #2c2c2c 0%, #1a1a1a 100%);
+            color: #e0e0e0;
+        }
+
+        .book-container {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            perspective: 1200px;
+            position: relative;
+        }
+
+        .book {
+            width: min(90vw, 800px);
+            height: min(85vh, 600px);
+            position: relative;
+            transform-style: preserve-3d;
+        }
+
+        .page {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            backface-visibility: hidden;
+            transform-origin: left center;
+            transition: transform 0.8s cubic-bezier(0.645, 0.045, 0.355, 1);
+            cursor: pointer;
+            overflow: hidden;
+        }
+
+        .night-mode .page {
+            background: #333;
+            color: #e0e0e0;
+        }
+
+        .page::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: 
+                radial-gradient(circle at 20% 50%, transparent 20%, rgba(255,255,255,0.3) 21%, rgba(255,255,255,0.3) 25%, transparent 25%),
+                radial-gradient(circle at 80% 50%, transparent 20%, rgba(255,255,255,0.3) 21%, rgba(255,255,255,0.3) 25%, transparent 25%);
+            pointer-events: none;
+            opacity: 0.1;
+        }
+
+        .page-content {
+            position: relative;
+            z-index: 1;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .page-text {
+            font-size: clamp(16px, 2.5vw, 20px);
+            line-height: 1.6;
+            text-align: justify;
+            margin-bottom: auto;
+            max-width: calc(100% - 120px);
+        }
+
+        .page-image {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 100px;
+            height: 100px;
+            object-fit: cover;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            border: 3px solid #fff;
+            opacity: 0;
+            animation: fadeIn 0.5s ease-in-out 0.3s forwards;
+        }
+
+        .night-mode .page-image {
+            border-color: #555;
+        }
+
+        .image-placeholder {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 100px;
+            height: 100px;
+            background: linear-gradient(135deg, #ddd, #bbb);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            color: #666;
+            border: 3px solid #fff;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            opacity: 0;
+            animation: fadeIn 0.5s ease-in-out 0.3s forwards;
+        }
+
+        .night-mode .image-placeholder {
+            background: linear-gradient(135deg, #555, #333);
+            color: #aaa;
+            border-color: #555;
+        }
+
+        .page-number {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            font-size: 14px;
+            color: #666;
+            font-style: italic;
+        }
+
+        .night-mode .page-number {
+            color: #aaa;
+        }
+
+        .page.turned {
+            transform: rotateY(-180deg);
+            z-index: -1;
+        }
+
+        .page.turning {
+            animation: pageFlip 0.8s cubic-bezier(0.645, 0.045, 0.355, 1) forwards;
+        }
+
+        @keyframes pageFlip {
+            0% { transform: rotateY(0deg); }
+            100% { transform: rotateY(-180deg); }
+        }
+
+        @keyframes fadeIn {
+            to { opacity: 1; }
+        }
+
+        .controls {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 10px;
+            z-index: 1000;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 10px 20px;
+            border-radius: 25px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .night-mode .controls {
+            background: rgba(50, 50, 50, 0.9);
+        }
+
+        .control-btn {
+            background: #4a90e2;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .control-btn:hover {
+            background: #357abd;
+            transform: translateY(-2px);
+        }
+
+        .control-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .progress-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 4px;
+            background: #4a90e2;
+            transition: width 0.3s ease;
+            z-index: 1000;
+        }
+
+        .toc-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0,0,0,0.8);
+            z-index: 2000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .toc-content {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            max-width: 80vw;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .night-mode .toc-content {
+            background: #333;
+            color: #e0e0e0;
+        }
+
+        .toc-title {
+            font-size: 24px;
+            margin-bottom: 20px;
+            text-align: center;
+            color: #333;
+        }
+
+        .night-mode .toc-title {
+            color: #e0e0e0;
+        }
+
+        .toc-item {
+            padding: 10px 0;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+            transition: color 0.3s ease;
+        }
+
+        .night-mode .toc-item {
+            border-bottom-color: #555;
+        }
+
+        .toc-item:hover {
+            color: #4a90e2;
+        }
+
+        .settings-panel {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 1000;
+        }
+
+        .setting-toggle {
+            background: rgba(255, 255, 255, 0.9);
+            border: none;
+            padding: 10px;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+            width: 45px;
+            height: 45px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .night-mode .setting-toggle {
+            background: rgba(50, 50, 50, 0.9);
+            color: #e0e0e0;
+        }
+
+        .setting-toggle:hover {
+            transform: scale(1.1);
+        }
+
+        @media (max-width: 768px) {
+            .page {
+                padding: 20px;
+            }
+            
+            .page-text {
+                font-size: 16px;
+                max-width: calc(100% - 80px);
+            }
+            
+            .page-image, .image-placeholder {
+                width: 70px;
+                height: 70px;
+                top: 15px;
+                right: 15px;
+            }
+            
+            .controls {
+                bottom: 10px;
+                padding: 8px 16px;
+            }
+            
+            .control-btn {
+                padding: 6px 12px;
+                font-size: 12px;
+            }
+        }
+
+        @media print {
+            body {
+                background: white;
+            }
+            
+            .controls, .settings-panel, .progress-bar {
+                display: none !important;
+            }
+            
+            .page {
+                position: static;
+                page-break-after: always;
+                box-shadow: none;
+                border: 1px solid #ccc;
+                margin-bottom: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="progress-bar" id="progressBar"></div>
+    
+    <div class="settings-panel">
+        <button class="setting-toggle" id="nightModeToggle" aria-label="Toggle night mode">🌙</button>
+        <button class="setting-toggle" id="soundToggle" aria-label="Toggle sound">🔊</button>
+    </div>
+
+    <div class="book-container">
+        <div class="book" id="book">
+            <!-- Pages will be generated here -->
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="control-btn" id="prevBtn" aria-label="Previous page">‹ Prev</button>
+        <button class="control-btn" id="tocBtn" aria-label="Table of contents">Contents</button>
+        <span class="control-btn" id="pageInfo" style="background: transparent; color: #666;">Page 1 of 50</span>
+        <button class="control-btn" id="nextBtn" aria-label="Next page">Next ›</button>
+    </div>
+
+    <div class="toc-overlay" id="tocOverlay">
+        <div class="toc-content">
+            <h2 class="toc-title">Table of Contents</h2>
+            <div id="tocItems"></div>
+            <button class="control-btn" onclick="closeToc()" style="margin-top: 20px;">Close</button>
+        </div>
+    </div>
+
+    <script>
+        // CUSTOMIZATION SETTINGS
+        let enableAnimations = true;  // Set to false to disable page flip animations
+        let enableSound = true;       // Set to false to disable sound effects
+        
+        // IMAGE URLS - Replace with your AI-generated image URLs
+        const images = [
+            null, // Title page - no image
+            null, // Chapter 1 start
+            "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgZmlsbD0iI2Y0ZjRmNCIvPjx0ZXh0IHg9IjUwIiB5PSI1NSIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTIiIGZpbGw9IiM5OTkiIHRleHQtYW5jaG9yPSJtaWRkbGUiPkltYWdlPC90ZXh0Pjwvc3ZnPg==", // Sample placeholder
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            // Add more image URLs as needed - use null for pages without images
+        ];
+
+        // STORY CONTENT - Edit this array to change the story text
+        const pages = [
+            // Title Page
+            {
+                text: "Finding Hope\n\nA Story of Resilience and Growth\n\n\nBy Anonymous\n\n\n\"Sometimes the strongest people are the ones who love beyond all faults, cry behind closed doors, and fight battles nobody knows about.\"",
+                chapter: "Title"
+            },
+            
+            // Chapter 1: The Beginning
+            {
+                text: "Chapter 1: When Everything Changed\n\nMy name is Emma, and I'm twelve years old. Until last month, I lived in a yellow house on Maple Street with my mom, dad, and our cat Whiskers. I thought our family was perfect.\n\nI was wrong.\n\nIt started with quiet arguments after I went to bed. Hushed voices that grew louder each night. Mom's eyes were often red in the morning, though she always smiled when she saw me.",
+                chapter: "When Everything Changed"
+            },
+            
+            {
+                text: "The morning Dad left, I found him packing a suitcase in the hallway. His hands shook as he folded his favorite blue sweater.\n\n\"Where are you going, Dad?\" I asked, still in my pajamas.\n\nHe knelt down and hugged me tight. \"Emma, sometimes grown-ups need to live apart for a while. But I will always, always love you.\"\n\nI didn't understand then. I thought he'd be back by dinner.",
+                chapter: "When Everything Changed",
+                imageAlt: "A father kneeling to hug his young daughter in a hallway with a suitcase nearby"
+            },
+            
+            {
+                text: "Mom tried to explain it to me that night. We sat on my bed with Whiskers purring between us.\n\n\"Your dad and I have grown apart,\" she said softly. \"Like two trees that were planted too close together. Sometimes they need space to grow healthy again.\"\n\n\"But will he come back?\" I whispered.\n\nMom was quiet for a long time. \"I don't know, sweetheart. But no matter what happens, both of us love you more than all the stars in the sky.\"",
+                chapter: "When Everything Changed",
+                imageAlt: "A mother and daughter sitting on a bed with a cat, having a serious conversation"
+            },
+            
+            {
+                text: "The next few weeks felt like living underwater. Everything was muffled and strange. I kept expecting Dad to walk through the front door, calling out \"Emma! I'm home!\" like he used to.\n\nBut he didn't.\n\nMom started working extra hours at the hospital where she's a nurse. I spent more time alone, doing homework at the kitchen table and heating up frozen dinners.\n\nSchool felt different too. My friends seemed so carefree, complaining about normal things like pop quizzes and cafeteria food.",
+                chapter: "When Everything Changed",
+                imageAlt: "A lonely girl sitting at a kitchen table with homework and a frozen dinner"
+            },
+            
+            // Chapter 2: The Darkness
+            {
+                text: "Chapter 2: Falling Apart\n\nI started having trouble sleeping. Every night, I'd lie awake listening for Dad's car in the driveway. When I finally fell asleep, I'd dream he was home, making pancakes in the kitchen like he used to on Sundays.\n\nWaking up was the worst part. Reality would crash down like cold water.\n\nMy grades began to slip. Math problems that used to be easy now looked like foreign language.",
+                chapter: "Falling Apart"
+            },
+            
+            {
+                text: "\"Emma, is everything alright?\" Mrs. Peterson asked after math class. \"You seem distracted lately.\"\n\nI wanted to tell her. I wanted to explain that my whole world had turned upside down. But the words felt stuck in my throat like peanut butter.\n\n\"I'm fine,\" I lied, gathering my books quickly.\n\nBut I wasn't fine. I was drowning, and I didn't know how to ask for help.",
+                chapter: "Falling Apart",
+                imageAlt: "A concerned teacher speaking to a distracted student in a classroom"
+            },
+            
+            {
+                text: "My best friend Sarah noticed I wasn't myself.\n\n\"Want to come over after school?\" she asked at lunch. \"My mom got a new puzzle we could work on.\"\n\n\"I can't,\" I mumbled, picking at my sandwich. \"I have to go home.\"\n\nSarah looked hurt. \"You always have to go home now. What's wrong, Emma?\"\n\nI felt tears building behind my eyes. \"Nothing's wrong,\" I snapped, then immediately felt terrible.\n\nSarah didn't ask me to hang out again after that.",
+                chapter: "Falling Apart",
+                imageAlt: "Two girls sitting at a lunch table, one looking hurt while the other looks down sadly"
+            },
+            
+            {
+                text: "At home, Mom was struggling too. I'd find her crying while doing dishes or staring blankly at the TV. She tried to hide it, but I could see the sadness in her eyes.\n\n\"I'm sorry, Emma,\" she said one evening after burning our dinner. \"I know this is hard for you too.\"\n\nWe ordered pizza and ate it in silence. The house felt too big and too quiet without Dad's laugh filling the spaces.\n\nThat night, I cried into my pillow until I had no tears left.",
+                chapter: "Falling Apart",
+                imageAlt: "A mother and daughter eating pizza in a quiet, dimly lit kitchen"
+            },
+            
+            // Chapter 3: Small Steps
+            {
+                text: "Chapter 3: A Glimmer of Light\n\nThree weeks into October, something unexpected happened. Mrs. Rodriguez, our new art teacher, stopped me after class.\n\n\"Emma, I noticed you during today's drawing exercise. You have a real gift for capturing emotion in your sketches.\"\n\nI looked down at my drawing - a wilted flower by a window. I hadn't even realized what I was drawing.\n\n\"Would you like to stay after school tomorrow? I run an art club for students who want to explore their creativity.\"",
+                chapter: "A Glimmer of Light"
+            },
+            
+            {
+                text: "I almost said no. But something about Mrs. Rodriguez's kind eyes made me nod.\n\nThe art room after school was peaceful. Five other students sat at easels, quietly painting and sketching. Mrs. Rodriguez set me up with watercolors and thick paper.\n\n\"Paint how you feel,\" she said simply.\n\nFor the first time in weeks, my mind felt quiet. The brush moved across the paper like it had a mind of its own, creating swirls of blue and gray with tiny specks of yellow.",
+                chapter: "A Glimmer of Light",
+                imageAlt: "A girl painting with watercolors in a peaceful art room after school"
+            },
+            
+            {
+                text: "\"That's beautiful, Emma,\" said a boy named Marcus, looking over my shoulder. \"It looks like a storm with sunshine trying to break through.\"\n\nI stared at my painting in surprise. That's exactly what it was.\n\n\"Sometimes art helps us understand our feelings,\" Mrs. Rodriguez said, cleaning brushes nearby. \"Your emotions are valid, whatever they are. Art gives them a place to go.\"\n\nI signed up for art club every Tuesday and Thursday.",
+                chapter: "A Glimmer of Light",
+                imageAlt: "A watercolor painting of a storm with sunlight breaking through dark clouds"
+            },
+            
+            {
+                text: "Dad called that weekend. His voice sounded far away and tired.\n\n\"How are you doing, kiddo?\" he asked.\n\n\"I'm okay,\" I said, and for the first time, it didn't feel like a complete lie. \"I joined art club at school.\"\n\n\"That's wonderful! You always loved to draw. Remember when you covered my office wall with pictures of horses?\"\n\nI smiled, remembering. \"You said it was better than any museum.\"\n\n\"I meant it. I still have those drawings, Emma. I always will.\"",
+                chapter: "A Glimmer of Light",
+                imageAlt: "A girl talking on the phone with a slight smile, holding an art brush"
+            },
+            
+            // Chapter 4: Finding Support
+            {
+                text: "Chapter 4: Building Bridges\n\nAt our next art club meeting, Marcus sat beside me.\n\n\"I really liked your storm painting,\" he said, setting up his own canvas. \"My parents got divorced last year. I painted a lot of dark stuff then too.\"\n\nI looked at him in surprise. Marcus always seemed so happy and confident.\n\n\"It gets easier,\" he continued, squeezing blue paint onto his palette. \"Not all better, but easier. You learn that it's not your fault, and that you can still be happy even when everything changes.\"",
+                chapter: "Building Bridges"
+            },
+            
+            {
+                text: "That afternoon, I painted something different. Instead of dark storms, I painted two trees growing apart, but with their roots still connected underground. Mrs. Rodriguez paused when she saw it.\n\n\"What do you see in this painting, Emma?\" she asked gently.\n\n\"Even when people grow apart, the love doesn't disappear,\" I said, surprising myself with my words. \"It just... changes shape.\"\n\nShe smiled. \"That's very wise for someone your age. Have you considered entering the school art contest next month?\"",
+                chapter: "Building Bridges",
+                imageAlt: "A painting of two trees growing apart with connected underground roots"
+            },
+            
+            {
+                text: "I laughed nervously. \"I'm not good enough for contests.\"\n\n\"Says who?\" Mrs. Rodriguez challenged. \"Art isn't about being perfect, Emma. It's about being honest. Your paintings are some of the most honest I've ever seen.\"\n\nMarcus nodded enthusiastically. \"She's right! Your storm painting made me feel things. That's what good art does.\"\n\nFor the first time since Dad left, I felt something that might have been pride swelling in my chest.",
+                chapter: "Building Bridges",
+                imageAlt: "A teacher and students discussing art, with encouraging expressions"
+            },
+            
+            {
+                text: "That night, I decided to call Sarah. My hands shook as I dialed her number.\n\n\"Emma?\" Sarah sounded surprised.\n\n\"I'm sorry,\" I said quickly before I could lose my nerve. \"I've been a terrible friend. My parents... they separated, and I didn't know how to tell anyone. I was scared and sad and I took it out on you.\"\n\nSilence on the other end. Then: \"Oh, Emma. Why didn't you tell me? I've been so worried about you.\"\n\nI started crying. \"I didn't want anyone to know. I thought it made me different. Broken.\"",
+                chapter: "Building Bridges",
+                imageAlt: "A girl on the phone, crying but with relief on her face"
+            },
+            
+            {
+                text: "\"You're not broken,\" Sarah said firmly. \"You're my best friend. Can I come over? Mom bought that new puzzle I mentioned. Maybe we could work on it together?\"\n\nAn hour later, Sarah arrived with the puzzle and a bag of my favorite gummy bears. We spread the thousand-piece jigsaw across my bedroom floor.\n\n\"It's like life,\" Sarah said, fitting two edge pieces together. \"Sometimes it looks like a big mess, but eventually the picture comes together.\"\n\nI hugged her tight. Having my best friend back felt like finding a missing piece of myself.",
+                chapter: "Building Bridges",
+                imageAlt: "Two girls working on a jigsaw puzzle together on a bedroom floor"
+            },
+            
+            // Chapter 5: Growing Stronger
+            {
+                text: "Chapter 5: New Discoveries\n\nWith Sarah's friendship restored and art club as my safe space, I started noticing small improvements. Math problems didn't look quite so impossible. I could sleep for longer stretches without waking up worried.\n\nMrs. Rodriguez convinced me to enter the art contest. My painting of the connected trees would represent our school.\n\n\"I'm nervous,\" I confessed to Mom over breakfast.\n\n\"Nervous is good,\" she said, actually smiling for the first time in weeks. \"It means you care about something again.\"",
+                chapter: "New Discoveries"
+            },
+            
+            {
+                text: "Mom had been going to counseling, and it was helping her too. She seemed less fragile, more like her old self.\n\n\"I've been thinking,\" she said one Saturday morning. \"Maybe we should redecorate the living room. Make it feel more like our space.\"\n\nWe spent the weekend painting the walls a warm yellow and rearranging furniture. It felt good to create something new together.\n\n\"It looks like sunshine,\" I said, stepping back to admire our work.\n\n\"Exactly what we needed,\" Mom agreed, putting her arm around me.",
+                chapter: "New Discoveries",
+                imageAlt: "A mother and daughter painting walls yellow, both smiling and working together"
+            },
+            
+            {
+                text: "At school, I started raising my hand in class again. My grades slowly climbed back up. Mrs. Peterson noticed.\n\n\"Much better work on this math test, Emma,\" she said, handing back my paper with a B+ at the top.\n\n\"Thank you,\" I said, and meant it.\n\n\"You know, if you're interested, I tutor students after school on Fridays. I think you have real potential in mathematics.\"\n\nI considered it. A few months ago, I would have said no immediately. Now... \"I'll think about it,\" I replied.",
+                chapter: "New Discoveries",
+                imageAlt: "A teacher handing back a test paper with a good grade to a smiling student"
+            },
+            
+            {
+                text: "Dad and I started having regular phone calls every Sunday evening. They were still hard sometimes, but we were both trying.\n\n\"I saw your mom's pictures of the living room,\" he said during one call. \"It looks beautiful. Yellow was always your favorite color.\"\n\n\"It still is,\" I said. \"Dad? Are you okay? In your new place?\"\n\nHe was quiet for a moment. \"I'm working on it, sweetheart. Some days are harder than others. But talking to you always makes them better.\"",
+                chapter: "New Discoveries",
+                imageAlt: "A girl sitting by a sunny window, talking on the phone with a gentle expression"
+            },
+            
+            // Chapter 6: The Contest
+            {
+                text: "Chapter 6: Facing Fears\n\nThe day of the art contest arrived faster than I expected. All the participating schools displayed their entries in the community center gymnasium. Mine looked so small among all the other paintings.\n\n\"Emma, your piece is incredible,\" Marcus said, finding me standing nervously beside my work. \"Look how many people are stopping to look at it.\"\n\nHe was right. A small crowd had gathered around my painting of the connected trees.",
+                chapter: "Facing Fears"
+            },
+            
+            {
+                text: "An elderly woman with silver hair studied my painting carefully.\n\n\"Excuse me, dear,\" she said, approaching me. \"Are you the artist?\"\n\nI nodded, suddenly shy.\n\n\"This is remarkable. The emotion you've captured... it speaks to anyone who has experienced loss or change. How old are you?\"\n\n\"Twelve,\" I whispered.\n\n\"Extraordinary. You have a true gift for expressing complex feelings through art.\"\n\nMom appeared beside me, beaming with pride. \"That's my daughter,\" she said softly.",
+                chapter: "Facing Fears",
+                imageAlt: "An elderly woman admiring a painting while the young artist and her mother look on"
+            },
+            
+            {
+                text: "When they announced the winners, I held my breath. Third place went to a beautiful landscape. Second place to an amazing portrait.\n\n\"And first place goes to Emma Chen from Riverside Middle School for 'Connected Roots.'\"\n\nThe gymnasium erupted in applause. I felt frozen in place until Sarah grabbed my hand.\n\n\"Emma! You won! You actually won!\"\n\nMy legs felt wobbly as I walked to the front to receive my ribbon. The judge, a real artist from the city, shook my hand.",
+                chapter: "Facing Fears",
+                imageAlt: "A girl receiving a first-place ribbon at an art contest, looking shocked and happy"
+            },
+            
+            {
+                text: "\"Your painting moved many people today,\" the judge said. \"Art has the power to help us understand difficult experiences and find hope within them. You've demonstrated that beautifully.\"\n\nAs I held my blue ribbon, I thought about how much had changed since Dad left. I was still sad sometimes. I still missed the way our family used to be. But I had also discovered strength I didn't know I possessed.\n\nMom hugged me tight. \"I'm so proud of you, Emma. Not just for winning, but for how brave you've been through all of this.\"",
+                chapter: "Facing Fears",
+                imageAlt: "A mother hugging her daughter who is holding a blue ribbon, both looking emotional and proud"
+            },
+            
+            // Chapter 7: New Beginnings  
+            {
+                text: "Chapter 7: Looking Forward\n\nWinning the contest changed something inside me. Not everything, but something important. I started believing that I could handle hard things and still find beauty in life.\n\nI decided to take Mrs. Peterson up on her offer for math tutoring. To my surprise, I actually enjoyed it. Numbers started making sense again when I wasn't worried about everything falling apart.",
+                chapter: "Looking Forward"
+            },
+            
+            {
+                text: "\"You know, Emma,\" Mrs. Peterson said during one of our sessions, \"you have a unique way of approaching problems. You think creatively, like an artist, but you're also logical. That's a powerful combination.\"\n\n\"Really?\" I asked, finishing a particularly tricky equation.\n\n\"Really. Have you ever considered that math and art aren't so different? Both involve patterns, balance, and finding elegant solutions.\"\n\nI'd never thought of it that way before. But looking at the neat rows of numbers on my paper, I could see the beauty in their order.",
+                chapter: "Looking Forward",
+                imageAlt: "A girl working on math problems with a teacher, both looking engaged and pleased"
+            },
+            
+            {
+                text: "Spring arrived earlier than usual that year. Mom and I planted a small garden in our backyard - something we'd never done when Dad lived with us.\n\n\"Think these tomatoes will actually grow?\" I asked, patting soil around a tiny plant.\n\n\"I hope so,\" Mom said, wiping dirt from her hands. \"But even if they don't, we'll learn something from trying.\"\n\nAs I watched her carefully water each seedling, I realized she was talking about more than just vegetables. We were both learning to grow in new soil.",
+                chapter: "Looking Forward",
+                imageAlt: "A mother and daughter planting seedlings in a sunny garden, both kneeling in the dirt"
+            },
+            
+            {
+                text: "Dad visited for the first time since he'd moved out. It was awkward at first - we all sat in the newly painted living room making polite conversation like strangers.\n\nBut then he noticed my art contest ribbon displayed on the bookshelf.\n\n\"Emma, this is incredible!\" he said, his face lighting up. \"Tell me everything about the contest.\"\n\nAs I described my painting and the competition, the strangeness melted away. He was still my dad, and I was still his daughter. That hadn't changed.",
+                chapter: "Looking Forward",
+                imageAlt: "A father looking proudly at his daughter's art contest ribbon while she explains excitedly"
+            },
+            
+            {
+                text: "\"I've been thinking,\" Dad said before he left that afternoon. \"Maybe we could have regular visits? Every other Saturday? We could go to the art museum, or I could help with your math homework.\"\n\nI looked at Mom. She nodded encouragingly.\n\n\"I'd like that,\" I said honestly.\n\nIt wouldn't be the same as before. Our family looked different now. But maybe different didn't have to mean broken. Maybe it just meant... rearranged.",
+                chapter: "Looking Forward",
+                imageAlt: "A family of three having a gentle conversation in a bright yellow living room"
+            },
+            
+            // Chapter 8: Full Circle
+            {
+                text: "Chapter 8: Full Circle\n\nBy the end of seventh grade, my life had settled into new rhythms. Art club twice a week. Math tutoring on Fridays. Weekend visits with Dad. Sunday dinners with just Mom and me.\n\nI painted a new picture for the spring art show - a garden with flowers in different stages of growth. Some were still seeds in dark soil. Others were tall and blooming. All were beautiful in their own way.\n\n\"What inspired this one?\" Mrs. Rodriguez asked, admiring my work.",
+                chapter: "Full Circle"
+            },
+            
+            {
+                text: "\"I learned that growing doesn't always look the same,\" I explained. \"Sometimes it's messy and hard. Sometimes you have to break through dark places to reach the light. But it's all part of becoming who you're supposed to be.\"\n\nShe smiled. \"Have I ever mentioned that you're wise beyond your years?\"\n\nSarah appeared beside us, carrying her own painting - a bright abstract piece full of swirling colors.\n\n\"Ready for the show tomorrow?\" she asked excitedly.\n\n\"More than ready,\" I replied, and meant it completely.",
+                chapter: "Full Circle",
+                imageAlt: "A girl standing proudly next to her painting of a garden with flowers in various stages of growth"
+            },
+            
+            {
+                text: "The spring art show was different from the contest. Less competitive, more celebratory. Parents and students wandered around admiring everyone's creativity.\n\nMom stood in front of my garden painting for a long time.\n\n\"You know what I see here?\" she said finally.\n\n\"What?\" I asked.\n\n\"Hope. Growth. The understanding that beautiful things can come from difficult beginnings.\" She put her arm around me. \"Kind of like us this year.\"\n\nI leaned into her warmth, watching other families enjoy the art around us.",
+                chapter: "Full Circle",
+                imageAlt: "A mother and daughter standing together in front of a colorful garden painting at an art show"
+            },
+            
+            {
+                text: "Dad arrived during the second hour of the show. He'd driven across town just to see my painting.\n\n\"Emma, this is... wow,\" he said, studying every detail. \"You've grown so much as an artist. And as a person.\"\n\n\"I had good teachers,\" I said, glancing at Mrs. Rodriguez across the room.\n\n\"The best teacher you had was your own heart,\" he replied. \"You taught yourself how to find light in dark places. That's not something anyone can teach you - that comes from inside.\"\n\nI hugged him, feeling proud of how far we'd all come.",
+                chapter: "Full Circle",
+                imageAlt: "A father admiring his daughter's artwork with genuine pride and amazement"
+            },
+            
+            // Epilogue
+            {
+                text: "Epilogue: One Year Later\n\nI'm thirteen now, starting eighth grade next week. Our tomato plants grew huge and gave us enough tomatoes for Mom's famous pasta sauce all summer long.\n\nDad and I have found our rhythm with weekend visits. Sometimes we go to museums, sometimes we just sit in his apartment working on homework together. It's different than it used to be, but it's good in its own way.\n\nMom started dating someone new - Mr. Garcia, who teaches music at the high school. He's kind and makes her laugh. I like seeing her happy.",
+                chapter: "One Year Later"
+            },
+            
+            {
+                text: "I'm still in art club, and Mrs. Rodriguez says I'm ready to try oil paints this year. I'm also doing well enough in math that Mrs. Peterson suggested I take advanced algebra as a freshman.\n\n\"You know what I'm most proud of?\" Sarah said as we walked to school for orientation day.\n\n\"What?\" I asked.\n\n\"How you didn't just survive everything that happened - you grew from it. You're stronger and more creative and braver than you were before.\"\n\nShe was right. I had survived. But more than that, I had learned to thrive.",
+                chapter: "One Year Later",
+                imageAlt: "Two teenage girls walking to school together, both looking confident and happy"
+            },
+            
+            {
+                text: "That afternoon, I sat in my room working on a new painting. This one showed a tree that had weathered a storm - some branches were broken, but new growth sprouted everywhere. Strong green leaves reached toward sunny sky.\n\nWhiskers purred on my desk, occasionally swishing his tail across my paint palette. Through my window, I could see Mom and Mr. Garcia planting fall flowers in our garden.\n\nMy phone buzzed with a text from Dad: \"Excited for our museum trip Saturday. Love you, kiddo.\"\n\nI smiled and texted back: \"Love you too.\"",
+                chapter: "One Year Later",
+                imageAlt: "A girl painting in her room with a cat nearby, looking peaceful and content"
+            },
+            
+            {
+                text: "Some stories don't end with everything going back to exactly how it was before. Sometimes the best endings are about becoming something new - something stronger, more beautiful, more real than what came before.\n\nI used to think my family was broken when Dad left. Now I understand that we weren't broken - we were changing. Like a tree that bends in the storm but doesn't break, we learned to grow in new directions.\n\nThere's a Japanese art called kintsugi, where broken pottery is repaired with gold. The cracks become part of the beauty, not something to hide.",
+                chapter: "One Year Later",
+                imageAlt: "A piece of pottery repaired with golden lines, showing the beauty in things that have been broken and mended"
+            },
+            
+            {
+                text: "That's what happened to us, I think. We found the gold in our cracks.\n\nI still paint storms sometimes - but now there's always light breaking through the clouds. Because I've learned that after every storm, the sun comes out again.\n\nAnd when it does, everything looks more beautiful than before.\n\nMy name is Emma, and this is the story of how I learned that sometimes the most beautiful things grow from the hardest ground.\n\n~ The End ~",
+                chapter: "One Year Later",
+                imageAlt: "A beautiful sunrise breaking through storm clouds, casting golden light across the landscape"
+            }
+        ];
+
+        // AUDIO - Page flip sound (base64 encoded or comment out if not needed)
+        const pageFlipSound = null; // Replace with base64 audio data if desired
+        
+        // APPLICATION STATE
+        let currentPage = 0;
+        let nightMode = false;
+        let soundEnabled = enableSound;
+        
+        // Initialize the application
+        function init() {
+            createPages();
+            setupEventListeners();
+            loadSavedProgress();
+            updateDisplay();
+            generateTOC();
+        }
+        
+        function createPages() {
+            const book = document.getElementById('book');
+            book.innerHTML = '';
+            
+            pages.forEach((pageData, index) => {
+                const pageElement = document.createElement('div');
+                pageElement.className = 'page';
+                pageElement.id = `page-${index}`;
+                pageElement.setAttribute('aria-label', `Page ${index + 1} of ${pages.length}`);
+                
+                const imageUrl = images[index];
+                let imageHtml = '';
+                
+                if (imageUrl) {
+                    imageHtml = `<img class="page-image" src="${imageUrl}" alt="${pageData.imageAlt || 'Illustration'}" loading="lazy" onerror="this.style.display='none'">`;
+                } else if (pageData.imageAlt) {
+                    imageHtml = `<div class="image-placeholder">📷</div>`;
+                }
+                
+                pageElement.innerHTML = `
+                    <div class="page-content">
+                        <div class="page-text">${pageData.text.replace(/\n/g, '<br>')}</div>
+                        ${imageHtml}
+                        <div class="page-number">Page ${index + 1}</div>
+                    </div>
+                `;
+                
+                // Set initial z-index and visibility
+                pageElement.style.zIndex = pages.length - index;
+                
+                // Hide all pages except the first one initially
+                if (index > 0) {
+                    pageElement.style.display = 'none';
+                }
+                
+                book.appendChild(pageElement);
+            });
+        }
+        
+        function setupEventListeners() {
+            // Navigation buttons
+            document.getElementById('prevBtn').addEventListener('click', previousPage);
+            document.getElementById('nextBtn').addEventListener('click', nextPage);
+            document.getElementById('tocBtn').addEventListener('click', openToc);
+            
+            // Settings toggles
+            document.getElementById('nightModeToggle').addEventListener('click', toggleNightMode);
+            document.getElementById('soundToggle').addEventListener('click', toggleSound);
+            
+            // Keyboard navigation
+            document.addEventListener('keydown', handleKeyPress);
+            
+            // Touch/swipe navigation
+            let startX = 0;
+            let startY = 0;
+            
+            document.addEventListener('touchstart', (e) => {
+                startX = e.touches[0].clientX;
+                startY = e.touches[0].clientY;
+            });
+            
+            document.addEventListener('touchend', (e) => {
+                if (!startX || !startY) return;
+                
+                const endX = e.changedTouches[0].clientX;
+                const endY = e.changedTouches[0].clientY;
+                const diffX = startX - endX;
+                const diffY = startY - endY;
+                
+                // Only respond to horizontal swipes
+                if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > 50) {
+                    if (diffX > 0) {
+                        nextPage(); // Swipe left = next page
+                    } else {
+                        previousPage(); // Swipe right = previous page
+                    }
+                }
+                
+                startX = 0;
+                startY = 0;
+            });
+            
+            // Click to turn pages
+            document.addEventListener('click', (e) => {
+                if (e.target.closest('.controls') || e.target.closest('.settings-panel') || e.target.closest('.toc-overlay')) {
+                    return;
+                }
+                
+                const clickX = e.clientX;
+                const windowWidth = window.innerWidth;
+                
+                if (clickX < windowWidth / 2) {
+                    previousPage();
+                } else {
+                    nextPage();
+                }
+            });
+            
+            // Close TOC when clicking overlay
+            document.getElementById('tocOverlay').addEventListener('click', (e) => {
+                if (e.target === e.currentTarget) {
+                    closeToc();
+                }
+            });
+        }
+        
+        function nextPage() {
+            if (currentPage < pages.length - 1) {
+                const currentPageEl = document.getElementById(`page-${currentPage}`);
+                const nextPageEl = document.getElementById(`page-${currentPage + 1}`);
+                
+                if (enableAnimations && currentPageEl && nextPageEl) {
+                    // Show next page behind current page
+                    nextPageEl.style.display = 'block';
+                    nextPageEl.style.transform = 'rotateY(0deg)';
+                    
+                    // Animate current page flipping away
+                    currentPageEl.classList.add('turning');
+                    
+                    setTimeout(() => {
+                        currentPageEl.style.display = 'none';
+                        currentPageEl.classList.remove('turning');
+                        currentPageEl.classList.add('turned');
+                        currentPage++;
+                        updateDisplay();
+                        saveProgress();
+                    }, 400);
+                } else {
+                    currentPage++;
+                    updateDisplay();
+                    saveProgress();
+                }
+                playPageSound();
+            }
+        }
+        
+        function previousPage() {
+            if (currentPage > 0) {
+                const currentPageEl = document.getElementById(`page-${currentPage}`);
+                const prevPageEl = document.getElementById(`page-${currentPage - 1}`);
+                
+                if (enableAnimations && currentPageEl && prevPageEl) {
+                    // Show previous page behind current page
+                    prevPageEl.style.display = 'block';
+                    prevPageEl.style.transform = 'rotateY(0deg)';
+                    prevPageEl.classList.remove('turned');
+                    
+                    // Animate current page flipping back
+                    currentPageEl.style.transform = 'rotateY(-180deg)';
+                    
+                    setTimeout(() => {
+                        currentPageEl.style.display = 'none';
+                        currentPageEl.style.transform = 'rotateY(0deg)';
+                        currentPage--;
+                        updateDisplay();
+                        saveProgress();
+                    }, 400);
+                } else {
+                    currentPage--;
+                    updateDisplay();
+                    saveProgress();
+                }
+                playPageSound();
+            }
+        }
+        
+        function animatePageTurn() {
+            const currentPageEl = document.getElementById(`page-${currentPage}`);
+            if (currentPageEl && !currentPageEl.classList.contains('turned')) {
+                currentPageEl.classList.add('turning');
+                setTimeout(() => {
+                    currentPageEl.classList.remove('turning');
+                    currentPageEl.classList.add('turned');
+                }, 800);
+            }
+        }
+        
+        function animatePageTurnBack() {
+            const nextPageEl = document.getElementById(`page-${currentPage + 1}`);
+            if (nextPageEl && nextPageEl.classList.contains('turned')) {
+                nextPageEl.classList.remove('turned');
+                nextPageEl.classList.add('turning');
+                setTimeout(() => {
+                    nextPageEl.classList.remove('turning');
+                }, 800);
+            }
+        }
+        
+        function updateDisplay() {
+            // Update progress bar
+            const progress = ((currentPage + 1) / pages.length) * 100;
+            document.getElementById('progressBar').style.width = `${progress}%`;
+            
+            // Update page info
+            document.getElementById('pageInfo').textContent = `Page ${currentPage + 1} of ${pages.length}`;
+            
+            // Update button states
+            document.getElementById('prevBtn').disabled = currentPage === 0;
+            document.getElementById('nextBtn').disabled = currentPage === pages.length - 1;
+            
+            // Show current page and hide all others
+            pages.forEach((_, index) => {
+                const pageEl = document.getElementById(`page-${index}`);
+                if (pageEl) {
+                    if (index === currentPage) {
+                        pageEl.style.display = 'block';
+                        pageEl.style.transform = 'rotateY(0deg)';
+                        pageEl.classList.remove('turned', 'turning');
+                    } else {
+                        pageEl.style.display = 'none';
+                        if (index < currentPage) {
+                            pageEl.classList.add('turned');
+                        } else {
+                            pageEl.classList.remove('turned', 'turning');
+                        }
+                    }
+                }
+            });
+        }
+        
+        function handleKeyPress(e) {
+            switch (e.key) {
+                case 'ArrowRight':
+                case ' ':
+                    e.preventDefault();
+                    nextPage();
+                    break;
+                case 'ArrowLeft':
+                    e.preventDefault();
+                    previousPage();
+                    break;
+                case 'Home':
+                    e.preventDefault();
+                    goToPage(0);
+                    break;
+                case 'End':
+                    e.preventDefault();
+                    goToPage(pages.length - 1);
+                    break;
+            }
+        }
+        
+        function goToPage(pageNumber) {
+            if (pageNumber >= 0 && pageNumber < pages.length) {
+                currentPage = pageNumber;
+                updateDisplay();
+                saveProgress();
+            }
+        }
+        
+        function toggleNightMode() {
+            nightMode = !nightMode;
+            document.body.classList.toggle('night-mode', nightMode);
+            document.getElementById('nightModeToggle').textContent = nightMode ? '☀️' : '🌙';
+            localStorage.setItem('nightMode', nightMode);
+        }
+        
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundToggle').textContent = soundEnabled ? '🔊' : '🔇';
+            localStorage.setItem('soundEnabled', soundEnabled);
+        }
+        
+        function playPageSound() {
+            if (soundEnabled && pageFlipSound) {
+                // If you have a base64 audio file, play it here
+                const audio = new Audio(pageFlipSound);
+                audio.volume = 0.3;
+                audio.play().catch(() => {
+                    // Ignore errors if audio can't play
+                });
+            }
+        }
+        
+        function generateTOC() {
+            const tocItems = document.getElementById('tocItems');
+            const chapters = {};
+            
+            pages.forEach((page, index) => {
+                if (page.chapter && !chapters[page.chapter]) {
+                    chapters[page.chapter] = index;
+                }
+            });
+            
+            Object.entries(chapters).forEach(([chapter, pageIndex]) => {
+                const item = document.createElement('div');
+                item.className = 'toc-item';
+                item.textContent = `${chapter} - Page ${pageIndex + 1}`;
+                item.addEventListener('click', () => {
+                    goToPage(pageIndex);
+                    closeToc();
+                });
+                tocItems.appendChild(item);
+            });
+        }
+        
+        function openToc() {
+            document.getElementById('tocOverlay').style.display = 'flex';
+        }
+        
+        function closeToc() {
+            document.getElementById('tocOverlay').style.display = 'none';
+        }
+        
+        function saveProgress() {
+            localStorage.setItem('currentPage', currentPage);
+        }
+        
+        function loadSavedProgress() {
+            const saved = localStorage.getItem('currentPage');
+            const savedNightMode = localStorage.getItem('nightMode');
+            const savedSound = localStorage.getItem('soundEnabled');
+            
+            if (saved !== null) {
+                currentPage = parseInt(saved);
+            }
+            
+            if (savedNightMode !== null) {
+                nightMode = savedNightMode === 'true';
+                document.body.classList.toggle('night-mode', nightMode);
+                document.getElementById('nightModeToggle').textContent = nightMode ? '☀️' : '🌙';
+            }
+            
+            if (savedSound !== null) {
+                soundEnabled = savedSound === 'true';
+                document.getElementById('soundToggle').textContent = soundEnabled ? '🔊' : '🔇';
+            }
+        }
+        
+        // Initialize the app when the page loads
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
